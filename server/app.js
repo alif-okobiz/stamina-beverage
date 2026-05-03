@@ -1,0 +1,54 @@
+const path = require("path");
+const express = require("express");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const mongoSanitize = require("express-mongo-sanitize");
+const cors = require("cors");
+
+const globalErrorMiddleware = require("./middlewares/globalErrorMiddleware");
+const routes = require("./routes");
+
+const app = express();
+app.set("trust proxy", 1);
+
+// 🌐 CORS
+app.use(
+  cors({
+    origin: [
+      "https://staminaplusbeverageltd.com",
+      "https://www.staminaplusbeverageltd.com",
+      "https://admin.staminaplusbeverageltd.com",
+      "http://localhost:5173",
+      "http://localhost:5174",
+    ],
+    credentials: true,
+  })
+);
+
+// 🛡️ Security & Rate Limiting
+app.use(helmet());
+const limiter = rateLimit({
+  max: 5000,
+  windowMs: 60 * 60 * 5000,
+  message: "Too many requests from this IP, please try again after an hour!",
+});
+app.use("/api", limiter);
+
+// 🧠 Body Parsers (single version)
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+
+// 🧹 Data Sanitization
+app.use(mongoSanitize());
+
+// 📂 Static Files
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+
+// 🚀 Routes
+app.get("/", (req, res) => res.send("Welcome to Stamina Plus..!🌿"));
+app.use(routes);
+
+// ⚠️ Global Error Middleware
+app.use(globalErrorMiddleware);
+
+module.exports = app;
